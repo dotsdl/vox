@@ -11,4 +11,14 @@ unset GITHUB_TOKEN SSH_AUTH_SOCK
 export GIT_SSH_COMMAND='sh -c "echo vox: ssh transport disabled, use https >&2; exit 1"'
 login=$(gh api user -q .login 2>/dev/null) || { echo "token '$name' was rejected (expired or revoked?)" >&2; exit 1; }
 [[ "$login" == "$VOX_GH_LOGIN" ]] || { echo "token '$name' belongs to '$login', expected '$VOX_GH_LOGIN'" >&2; exit 1; }
+
+# Claude account: always the operator's Claude subscription, never API billing.
+# API keys outrank a subscription login in Claude Code, so make sure none leak in.
+unset ANTHROPIC_API_KEY ANTHROPIC_AUTH_TOKEN
+# For unattended runs, a long-lived token from `claude setup-token` can be stored
+# here; otherwise Claude Code uses the login from `claude auth login`.
+oauth="$HOME/.config/vox/claude-oauth-token"
+if [[ -f "$oauth" ]]; then
+  export CLAUDE_CODE_OAUTH_TOKEN; CLAUDE_CODE_OAUTH_TOKEN=$(<"$oauth")
+fi
 exec claude "$@"

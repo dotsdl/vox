@@ -205,7 +205,7 @@ write_as_vox "$VOX_HOME/.config/vox/profile.sh" 644 <<EOF
 # Managed by vox/bootstrap.sh
 umask $VOX_UMASK
 case ":\$PATH:" in *":\$HOME/.local/bin:"*) ;; *) export PATH="\$HOME/.local/bin:\$PATH" ;; esac
-unset SSH_AUTH_SOCK GITHUB_TOKEN GH_TOKEN
+unset SSH_AUTH_SOCK GITHUB_TOKEN GH_TOKEN ANTHROPIC_API_KEY ANTHROPIC_AUTH_TOKEN
 [[ \$- == *i* ]] && PS1='\[\e[1;36m\]vox\[\e[0m\]:\w\\$ '
 EOF
 HOOK='[ -f ~/.config/vox/profile.sh ] && . ~/.config/vox/profile.sh  # vox'

@@ -32,7 +32,7 @@ Then, as the agent user:
 sudo -iu vox
 vox-token add alchemiscale      # paste a fine-grained token (input hidden)
 vox-token check alchemiscale    # shows the account and expiry date
-claude                          # log in to Claude Code once
+claude auth login               # log in with my Claude Max account (see below)
 cd ~/repos && git clone https://github.com/<org>/<repo>.git
 vox-claude alchemiscale         # start Claude Code with that token
 ```
@@ -53,6 +53,16 @@ vox-claude alchemiscale         # start Claude Code with that token
 
 - **`vox-token add|list|check|rm NAME`**: manage per-setup GitHub tokens in `~/.config/vox/tokens/`.
 - **`vox-claude NAME [claude args]`**: start Claude Code with token `NAME`. Refuses to start if the token is expired, revoked or belongs to any account other than `dotsdl-vox`.
+
+## Claude account
+
+When agents run Claude Code, they use **my own Claude Max subscription**, not a separate account or API billing. The GitHub identity is separate; the Claude account is shared.
+
+- **Logging in.** As `vox`, run `claude auth login` and sign in with my claude.ai account. On a headless host, press `c` to copy the login URL, open it in a browser anywhere, and paste the code back. The login is stored in `~vox/.claude/.credentials.json` (mode `0600`), separate from my own login and unreadable by other users.
+- **Unattended runs.** A browser login eventually expires. For agents that run without me, generate a one-year token with `claude setup-token` and save it to `~vox/.config/vox/claude-oauth-token` (mode `0600`). `vox-claude` loads it automatically when present.
+- **No API keys.** Claude Code prefers `ANTHROPIC_API_KEY` or `ANTHROPIC_AUTH_TOKEN` over a subscription login. `vox` shells and `vox-claude` unset both, so usage always goes to the subscription.
+- **Checking.** `/status` inside Claude Code shows which login is in use. `claude auth status --text` shows when a browser login ends.
+- **Shared limits.** Agent usage counts against the same Max limits as my own use of Claude.
 
 ## Conventions
 
