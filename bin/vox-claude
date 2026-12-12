@@ -20,5 +20,10 @@ unset ANTHROPIC_API_KEY ANTHROPIC_AUTH_TOKEN
 oauth="$HOME/.config/vox/claude-oauth-token"
 if [[ -f "$oauth" ]]; then
   export CLAUDE_CODE_OAUTH_TOKEN; CLAUDE_CODE_OAUTH_TOKEN=$(<"$oauth")
+  vox-claude-token status >/dev/null 2>&1 || {
+    rc=$?
+    [[ $rc -eq 1 ]] && echo "vox: Claude token expires soon; see: vox-claude-token status" >&2
+    [[ $rc -eq 2 ]] && { echo "vox: Claude token has expired; run claude setup-token, then vox-claude-token set" >&2; exit 1; }
+  }
 fi
 exec claude "$@"

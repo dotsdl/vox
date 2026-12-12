@@ -1,0 +1,99 @@
+#!/usr/bin/env bash
+# vox-claude-token: manage the long-lived Claude Code token for unattended runs.
+#   vox-claude-token set [--created YYYY-MM-DD]   store a token from `claude setup-token`
+#   vox-claude-token status [--json]              days remaining (no network)
+#   vox-claude-token check [--json]               status plus a live call to Claude
+#   vox-claude-token rm                           delete the stored token
+#
+# Exit codes for status/check, for use by schedulers such as datryllic-flow:
+#   0 ok    1 expiring soon (within VOX_CLAUDE_WARN_DAYS, default 30)
+#   2 expired, missing, or the live check failed (token rejected, or no network)
+set -euo pipefail
+
+dir="$HOME/.config/vox"
+token="$dir/claude-oauth-token"
+meta="$dir/claude-oauth-token.created"
+lifetime_days=365                       # `claude setup-token` issues one-year tokens
+warn_days="${VOX_CLAUDE_WARN_DAYS:-30}"
+
+usage() { sed -n '2,11p' "$0" | sed 's/^# \{0,1\}//'; exit 2; }
+
+today_epoch() { date -u -d "$(date -u +%F)" +%s; }
+
+# Prints: state created expires days_left   (state: ok|warn|expired|missing)
+compute() {
+  if [[ ! -s "$token" ]]; then echo "missing - - -"; return; fi
+  local created expires days state
+  created=$(cat "$meta" 2>/dev/null || date -u -r "$token" +%F)
+  expires=$(date -u -d "$created + $lifetime_days days" +%F)
+  days=$(( ( $(date -u -d "$expires" +%s) - $(today_epoch) ) / 86400 ))
+  if   (( days <= 0 ));          then state=expired
+  elif (( days <= warn_days ));  then state=warn
+  else                                state=ok
+  fi
+  echo "$state $created $expires $days"
+}
+
+report() {  # report STATE CREATED EXPIRES DAYS LIVE JSON
+  local state=$1 created=$2 expires=$3 days=$4 live=$5 json=$6
+  if [[ $json -eq 1 ]]; then
+    [[ "$days" == "-" ]] && days=null
+    printf '{"state":"%s","created":"%s","expires":"%s","days_left":%s,"live":"%s","host":"%s"}\n' \
+      "$state" "$created" "$expires" "$days" "$live" "$(hostname)"
+  else
+    case $state in
+      missing) echo "no Claude token stored; run: claude setup-token, then vox-claude-token set" ;;
+      *)       echo "state:     $state"
+               echo "created:   $created"
+               echo "expires:   $expires (estimated: created + $lifetime_days days)"
+               echo "days left: $days"
+               [[ "$live" != "skipped" ]] && echo "live:      $live" ;;
+    esac
+  fi
+  case $state in ok) return 0 ;; warn) return 1 ;; *) return 2 ;; esac
+}
+
+json=0
+cmd="${1:-}"; shift || true
+case "$cmd" in
+  set)
+    created=$(date -u +%F)
+    if [[ "${1:-}" == "--created" ]]; then
+      created="${2:-}"; date -u -d "$created" +%F >/dev/null 2>&1 || { echo "bad date: $created" >&2; exit 2; }
+    fi
+    umask 077; mkdir -p "$dir"
+    read -rsp "Token from 'claude setup-token': " t; echo
+    [[ -n "$t" ]] || { echo "empty token" >&2; exit 2; }
+    printf '%s\n' "$t" > "$token"
+    printf '%s\n' "$created" > "$meta"
+    chmod 600 "$token" "$meta"
+    read -r _ _ e d < <(compute)
+    echo "saved; expires $e ($d days)" ;;
+
+  status|check)
+    [[ "${1:-}" == "--json" ]] && json=1
+    read -r state created expires days < <(compute)
+    live=skipped
+    if [[ "$cmd" == check && "$state" != missing ]]; then
+      err=$(mktemp); trap 'rm -f "$err"' EXIT
+      if env -u ANTHROPIC_API_KEY -u ANTHROPIC_AUTH_TOKEN \
+           CLAUDE_CODE_OAUTH_TOKEN="$(<"$token")" \
+           timeout 120 claude -p --max-turns 1 "Reply with the single word OK." \
+           >/dev/null 2>"$err"; then
+        live=ok
+        if grep -q 'Warning: this sign-in' "$err"; then
+          live=ok-but-claude-warns-expiry
+          [[ "$state" == ok ]] && state=warn
+        fi
+      else
+        live=failed
+        state=failed
+      fi
+    fi
+    report "$state" "$created" "$expires" "$days" "$live" "$json" ;;
+
+  rm)
+    rm -f "$token" "$meta"; echo "removed" ;;
+
+  *) usage ;;
+esac
