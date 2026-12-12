@@ -107,6 +107,8 @@ Exit codes: `0` ok, `1` expiring within `VOX_CLAUDE_WARN_DAYS` (default 30), `2`
 
 Setting up the GitHub side (account, email, tokens, branch protection): [docs/github-account.md](docs/github-account.md).
 
+Patterns under consideration for other kinds of agent (reconciler and executor users, agents with their own service identities): [docs/agent-roles.md](docs/agent-roles.md).
+
 ## License
 
 MIT
