@@ -1,0 +1,14 @@
+#!/usr/bin/env bash
+# vox-claude NAME [claude args...]: start Claude Code with the GitHub token NAME.
+set -euo pipefail
+name="${1:-}"; shift || true
+dir="$HOME/.config/vox/tokens"
+[[ -n "$name" && -f "$dir/$name" ]] || { echo "usage: vox-claude NAME [args]; tokens: $(ls "$dir" | tr '\n' ' ')" >&2; exit 1; }
+# shellcheck disable=SC1091
+source "$HOME/.config/vox/env"
+export GH_TOKEN; GH_TOKEN=$(<"$dir/$name")
+unset GITHUB_TOKEN SSH_AUTH_SOCK
+export GIT_SSH_COMMAND='sh -c "echo vox: ssh transport disabled, use https >&2; exit 1"'
+login=$(gh api user -q .login 2>/dev/null) || { echo "token '$name' was rejected (expired or revoked?)" >&2; exit 1; }
+[[ "$login" == "$VOX_GH_LOGIN" ]] || { echo "token '$name' belongs to '$login', expected '$VOX_GH_LOGIN'" >&2; exit 1; }
+exec claude "$@"

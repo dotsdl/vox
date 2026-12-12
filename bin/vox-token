@@ -1,0 +1,22 @@
+#!/usr/bin/env bash
+# vox-token: manage per-setup GitHub tokens for the vox user.
+#   vox-token add NAME     store a token (read from the terminal, hidden)
+#   vox-token list         list stored token names
+#   vox-token check NAME   show which account a token is for and when it expires
+#   vox-token rm NAME      delete a token
+set -euo pipefail
+dir="$HOME/.config/vox/tokens"
+umask 077; mkdir -p "$dir"
+name_ok() { [[ "${1:-}" =~ ^[A-Za-z0-9._-]+$ ]] || { echo "bad or missing NAME" >&2; exit 1; }; }
+case "${1:-}" in
+  add)   name_ok "${2:-}"; read -rsp "Token for '$2': " t; echo
+         [[ -n "$t" ]] || { echo "empty token" >&2; exit 1; }
+         printf '%s\n' "$t" > "$dir/$2"; chmod 600 "$dir/$2"; echo "saved $2" ;;
+  list)  ls -1 "$dir" ;;
+  rm)    name_ok "${2:-}"; rm -f "$dir/$2"; echo "removed $2" ;;
+  check) name_ok "${2:-}"; [[ -f "$dir/$2" ]] || { echo "no token '$2'" >&2; exit 1; }
+         out=$(GH_TOKEN=$(<"$dir/$2") gh api -i user)
+         printf 'login:   %s\n' "$(sed -n 's/^  "login": "\(.*\)",$/\1/p' <<<"$out")"
+         printf 'expires: %s\n' "$(grep -i '^github-authentication-token-expiration:' <<<"$out" | cut -d' ' -f2- | tr -d '\r' || echo 'never (classic token?)')" ;;
+  *)     sed -n '2,6p' "$0" | sed 's/^# \{0,1\}//'; exit 1 ;;
+esac
